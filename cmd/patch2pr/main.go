@@ -14,10 +14,9 @@ import (
 	"time"
 
 	"github.com/bluekeyes/go-gitdiff/gitdiff"
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 
 	"github.com/bluekeyes/patch2pr"
-	"github.com/bluekeyes/patch2pr/internal"
 )
 
 var (
@@ -110,10 +109,9 @@ func main() {
 	}
 
 	ctx := context.Background()
-	tc := internal.NewTokenClient(opts.GitHubToken)
 
 	client, err := github.NewClient(
-		github.WithHTTPClient(tc),
+		github.WithAuthToken(opts.GitHubToken),
 		github.WithURLs(&opts.GitHubURL, nil),
 	)
 	if err != nil {
