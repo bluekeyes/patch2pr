@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/bluekeyes/go-gitdiff/gitdiff"
-	"github.com/bluekeyes/patch2pr/internal"
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/shurcooL/githubv4"
+	"golang.org/x/oauth2"
 )
 
 const (
@@ -265,9 +265,11 @@ func prepareTestContext(t *testing.T) *TestContext {
 	}
 
 	ctx := context.Background()
-	httpClient := internal.NewTokenClient(token)
+	ts := oauth2.StaticTokenSource(&oauth2.Token{
+		AccessToken: token,
+	})
 
-	client, err := github.NewClient(github.WithHTTPClient(httpClient))
+	client, err := github.NewClient(github.WithTokenSource(ts))
 	if err != nil {
 		t.Fatalf("Error creating GitHub client: %v", err)
 	}
@@ -277,7 +279,7 @@ func prepareTestContext(t *testing.T) *TestContext {
 		ID:       id,
 		Repo:     repo,
 		Client:   client,
-		V4Client: githubv4.NewClient(httpClient),
+		V4Client: githubv4.NewClient(oauth2.NewClient(ctx, ts)),
 	}
 	return &tctx
 }
