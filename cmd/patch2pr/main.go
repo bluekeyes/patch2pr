@@ -52,6 +52,7 @@ type Options struct {
 	PatchBase      string
 	PullTitle      string
 	Repository     *patch2pr.Repository
+	Signoff        string
 	GitHubToken    string
 	GitHubURL      string
 	PullBody       string
@@ -77,6 +78,7 @@ func main() {
 	fs.StringVar(&opts.PullBody, "pull-body", "", "pull-body")
 	fs.StringVar(&opts.PullTitle, "pull-title", "", "pull-title")
 	fs.Var(RepositoryValue{&opts.Repository}, "repository", "repository")
+	fs.Func("signoff", "signoff", opts.setSignoff)
 	fs.StringVar(&opts.GitHubToken, "token", "", "token")
 	fs.StringVar(&opts.GitHubURL, "url", "https://api.github.com/", "url")
 
@@ -243,6 +245,7 @@ func execute(ctx context.Context, client *github.Client, patchFiles []string, op
 	applier := patch2pr.NewApplier(client, sourceRepo, commit)
 
 	var newCommit *github.Commit
+	pullMessage := opts.Message
 	for _, patch := range allPatches {
 		for _, file := range patch.files {
 			if _, err := applier.Apply(ctx, file); err != nil {
@@ -258,7 +261,15 @@ func execute(ctx context.Context, client *github.Client, patchFiles []string, op
 			}
 		}
 
-		newCommit, err = applier.Commit(ctx, nil, fillHeader(patch.header, patch.path, opts.Message))
+		header := fillHeader(patch.header, patch.path, opts.Message)
+		if opts.Signoff != "" {
+			// Keep the added trailer out of the default pull request body.
+			if opts.Message == "" {
+				pullMessage = header.Message()
+			}
+			header.Body = appendSignoff(header.Body, opts.Signoff)
+		}
+		newCommit, err = applier.Commit(ctx, nil, header)
 		if err != nil {
 			return nil, fmt.Errorf("commit failed: %w", err)
 		}
@@ -271,12 +282,10 @@ func execute(ctx context.Context, client *github.Client, patchFiles []string, op
 
 	var pr *github.PullRequest
 	if !opts.NoPullRequest {
-		var title, body string
-		if opts.Message != "" {
-			title, body = splitMessage(opts.Message)
-		} else {
-			title, body = splitMessage(newCommit.GetMessage())
+		if pullMessage == "" {
+			pullMessage = newCommit.GetMessage()
 		}
+		title, body := splitMessage(pullMessage)
 
 		if opts.PullTitle != "" {
 			title = opts.PullTitle
@@ -562,6 +571,11 @@ Options:
 
   -repository=repo       Repository to apply the patch to in 'owner/name' format.
                          Required.
+
+  -signoff=identity      Add a Signed-off-by trailer to each commit, including
+                         when using -message. Supply your own identity as
+                         'Name <email@example.com>'. This does not change the
+                         author, committer, or pull request body.
 
   -token=token           GitHub API token with 'repo' scope for authentication.
                          If unset, use the value of the GITHUB_TOKEN environment
