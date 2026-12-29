@@ -116,6 +116,11 @@ Options:
   -repository=repo       Repository to apply the patch to in 'owner/name' format.
                          Required.
 
+  -signoff=identity      Add a Signed-off-by trailer to each commit, including
+                         when using -message. Supply your own identity as
+                         'Name <email@example.com>'. This does not change the
+                         author, committer, or pull request body.
+
   -token=token           GitHub API token with 'repo' scope for authentication.
                          If unset, use the value of the GITHUB_TOKEN environment
                          variable.
